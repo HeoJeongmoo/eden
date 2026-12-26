@@ -1,0 +1,45 @@
+# 에덴 서버 스크립트 공통 함수 (직접 실행하지 말고 up.sh 등에서 불러 써요)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ENV_FILE="$ROOT/.env"
+
+say()  { printf '\n▶ %s\n' "$*"; }
+warn() { printf '⚠ %s\n' "$*" >&2; }
+die()  { printf '✖ %s\n' "$*" >&2; exit 1; }
+
+# docker 를 sudo 없이 못 쓰는 서버도 있어서, 안 되면 sudo 로 실행해요.
+D() {
+  if docker info >/dev/null 2>&1; then docker "$@"; else sudo docker "$@"; fi
+}
+
+need_docker() {
+  command -v docker >/dev/null 2>&1 || die "docker 가 없어요. 성경 앱을 도커로 올렸다면 이미 있어야 해요. 서버가 맞는지 확인해 주세요."
+  D compose version >/dev/null 2>&1 || die "docker compose 가 없어요. 'sudo apt-get install -y docker-compose-plugin' 으로 설치한 뒤 다시 실행해 주세요."
+}
+
+# .env 에서 KEY=값 읽기 (없으면 빈 값)
+env_get() { [ -f "$ENV_FILE" ] && grep -E "^$1=" "$ENV_FILE" | tail -1 | cut -d= -f2- || true; }
+
+# .env 에 KEY=값 쓰기 (있으면 그 줄만 바꾸고, 없으면 끝에 추가)
+env_set() {
+  local k="$1" v="$2" tmp
+  tmp="$(mktemp)"
+  if grep -qE "^$k=" "$ENV_FILE"; then
+    awk -v k="$k" -v v="$v" 'BEGIN{FS=OFS="="} $1==k {print k "=" v; next} {print}' "$ENV_FILE" > "$tmp"
+  else
+    cat "$ENV_FILE" > "$tmp"; printf '%s=%s\n' "$k" "$v" >> "$tmp"
+  fi
+  cat "$tmp" > "$ENV_FILE"; rm -f "$tmp"
+}
+
+# 이 서버의 바깥 IP (구글 클라우드 안내 서버에 물어봐요). 직접 정하려면 EDEN_PUBLIC_IP=1.2.3.4 로 실행하세요.
+public_ip() {
+  if [ -n "${EDEN_PUBLIC_IP:-}" ]; then printf '%s' "$EDEN_PUBLIC_IP"; return; fi
+  curl -fsS --max-time 4 -H 'Metadata-Flavor: Google' \
+    'http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip' 2>/dev/null || true
+}
+
+rand_hex() { openssl rand -hex "$1" 2>/dev/null || head -c "$1" /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+
+port_busy() { ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]$1\$"; }

@@ -125,3 +125,7 @@ DATABASE_URL=postgres://… SESSION_SECRET=아무16자이상문자열 PUBLIC_URL
 - 환불은 이니시스 상점관리자에서 수동으로 합니다.
 - 송장번호는 직접 입력합니다. (택배사 API 연동 없음)
 - 주문 알림(메일·카톡)은 없어요. 대시보드·주문 관리에서 확인합니다.
+
+## 10. 구글 클라우드 서버에 올리기 (시연용, 다른 앱과 같은 서버)
+
+`deploy/SERVER.md` 를 보세요. 서버에서 `./deploy/setup-server.sh`(swap) → `./deploy/up.sh`(.env 자동 생성·빌드·실행) → `./deploy/make-admin.sh 아이디` 순서로 하고, 방화벽 `tcp:8081` 만 열면 돼요. 도메인·HTTPS 없이 `http://서버IP:8081` 로 열리고 결제는 가짜(mock)예요.
