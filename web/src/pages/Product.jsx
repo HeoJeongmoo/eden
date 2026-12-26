@@ -4,11 +4,8 @@ import { Site, Body } from '../Chrome.jsx';
 import { CATS, GENDER_LABEL, won } from '../format.js';
 import { useGet, useIsMobile, useTitle } from '../hooks.js';
 import { useCart, useConfig } from '../store.jsx';
-import { CButton, CChip, CFrame, CStepper, Loading, Notice, Pill, Price } from '../ui.jsx';
-import { CloudDivider, CREAM, SKY } from '../parts.jsx';
+import { CButton, CCard, CChip, CFrame, CStepper, Loading, Notice, Pill, Price } from '../ui.jsx';
 import { ReviewSection, Stars } from './Reviews.jsx';
-
-const WHITE = ['#FFFFFF', null];
 
 export default function Product() {
   const { id } = useParams();
@@ -28,38 +25,37 @@ export default function Product() {
   );
 }
 
-// 위: 상품 정보(크림색) → 가운데: 상세 설명·이미지(흰색, 가로 꽉 차게) → 아래: 후기·문의(크림색)
-// 상세 설명도 상세 이미지도 없으면 흰 구간 자체를 만들지 않아요.
+// 상세 설명·이미지는 흰 크레파스 카드 안에 넣어요. 이미지는 카드 가로를 꽉 채우고,
+// 상세 설명도 이미지도 없으면 카드 자체를 만들지 않아요.
 function ProductView({ p }) {
   const text = (p.detail || '').trim();
   const imgs = p.detailImages || [];
-  if (!text && !imgs.length) {
-    return <Body><Info p={p} /><Tail p={p} /></Body>;
-  }
   return (
-    <>
-      <Body><Info p={p} /></Body>
-      <CloudDivider above={CREAM} fill={WHITE} variant="a" />
-      <DetailBand text={text} imgs={imgs} />
-      <Body above={WHITE}><Tail p={p} /></Body>
-    </>
+    <Body>
+      <Info p={p} />
+      {(text || imgs.length > 0) && <DetailCard text={text} imgs={imgs} />}
+      <Tail p={p} />
+    </Body>
   );
 }
 
-function DetailBand({ text, imgs }) {
+function DetailCard({ text, imgs }) {
   const mobile = useIsMobile();
-  const pad = mobile ? 16 : 40;
+  const pad = mobile ? 20 : 32;
+  // 카드 테두리(4px)는 안쪽 내용 뒤에 그려지니, 안쪽 여백을 테두리 두께만 두고 둥근 모서리로 잘라요.
   return (
-    <section aria-label="상세 설명" style={{ background: '#FFFFFF', padding: `${mobile ? 4 : 8}px 0 ${mobile ? 32 : 64}px` }}>
-      <div style={{ maxWidth: 1040, margin: '0 auto' }}>
-        {text && (
-          <div style={{ padding: `0 ${pad}px ${imgs.length ? (mobile ? 24 : 36) : 0}px` }}>
-            <h2 className="h-jua" style={{ fontSize: 28, marginBottom: 14 }}>상세 설명</h2>
-            <div style={{ whiteSpace: 'pre-wrap', fontSize: 16, lineHeight: 1.85, wordBreak: 'keep-all' }}>{text}</div>
-          </div>
-        )}
-        {imgs.map((src) => <img key={src} src={src} alt="" loading="lazy" style={{ display: 'block', width: '100%', height: 'auto' }} />)}
-      </div>
+    <section aria-label="상세 설명">
+      <CCard pad={4}>
+        <div style={{ overflow: 'hidden', borderRadius: 24 }}>
+          {text && (
+            <div style={{ padding: pad }}>
+              <h2 className="h-jua" style={{ fontSize: 28, marginBottom: 14 }}>상세 설명</h2>
+              <div style={{ whiteSpace: 'pre-wrap', fontSize: 16, lineHeight: 1.85, wordBreak: 'keep-all' }}>{text}</div>
+            </div>
+          )}
+          {imgs.map((src) => <img key={src} src={src} alt="" loading="lazy" style={{ display: 'block', width: '100%', height: 'auto' }} />)}
+        </div>
+      </CCard>
     </section>
   );
 }
