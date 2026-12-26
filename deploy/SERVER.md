@@ -14,6 +14,7 @@ cd eden-shop && chmod +x deploy/*.sh
 ```
 
 ## 2. 켜기
+(에덴 전용 서버라면 `./deploy/up.sh` 앞에 `EDEN_WEB_PORT=80 ` 을 붙이면 `http://서버IP` 로 바로 열려요. 이 경우 3번의 방화벽은 'HTTP 트래픽 허용'만 켜면 돼요.)
 ```bash
 ./deploy/setup-server.sh     # 작은 서버(램 1GB)면 swap 2GB 를 만들어 줘요. 이미 충분하면 건너뛰어요.
 ./deploy/up.sh               # .env 를 알아서 만들고 빌드·실행. 처음엔 5~10분 걸릴 수 있어요.

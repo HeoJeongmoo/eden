@@ -5,7 +5,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 cd "$ROOT"
 need_docker
 
-WEB_PORT_DEFAULT=8081
+# 서버를 에덴 전용으로 쓰면 EDEN_WEB_PORT=80 ./deploy/up.sh 로 80 번 포트를 쓸 수 있어요. (기본 8081: 다른 앱과 같이 쓰는 서버용)
+WEB_PORT_DEFAULT="${EDEN_WEB_PORT:-8081}"
 
 if [ ! -f "$ENV_FILE" ]; then
   say ".env 새로 만들기"
@@ -15,7 +16,7 @@ if [ ! -f "$ENV_FILE" ]; then
   chmod 600 "$ENV_FILE"
   env_set COMPOSE_PROJECT_NAME eden
   env_set WEB_PORT "$WEB_PORT_DEFAULT"
-  env_set PUBLIC_URL "http://$ip:$WEB_PORT_DEFAULT"
+  env_set PUBLIC_URL "$(url_for "$ip" "$WEB_PORT_DEFAULT")"
   env_set DB_PASSWORD "$(rand_hex 16)"
   env_set SESSION_SECRET "$(rand_hex 32)"
   # 시연용: 진짜 도메인(HTTPS)이 아직 없어서 가짜 결제를 켜요. 돈은 오가지 않아요. 실서비스 전에 반드시 끄세요.
@@ -31,7 +32,7 @@ if [ "$(env_get EDEN_AUTO_URL)" = "true" ]; then
   ip="$(public_ip)"
   if [ -n "$ip" ]; then
     port="$(env_get WEB_PORT)"; port="${port:-$WEB_PORT_DEFAULT}"
-    want="http://$ip:$port"
+    want="$(url_for "$ip" "$port")"
     if [ "$(env_get PUBLIC_URL)" != "$want" ]; then
       say "접속 주소를 $want 로 바꿔요"
       env_set PUBLIC_URL "$want"

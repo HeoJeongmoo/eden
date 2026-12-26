@@ -40,6 +40,9 @@ public_ip() {
     'http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip' 2>/dev/null || true
 }
 
+# 접속 주소 만들기: 80 번 포트는 주소에 번호를 붙이지 않아요 (브라우저가 http://IP 로 접속하므로 PUBLIC_URL 도 똑같아야 해요)
+url_for() { if [ "$2" = "80" ]; then printf 'http://%s' "$1"; else printf 'http://%s:%s' "$1" "$2"; fi; }
+
 rand_hex() { openssl rand -hex "$1" 2>/dev/null || head -c "$1" /dev/urandom | od -An -tx1 | tr -d ' \n'; }
 
 port_busy() { ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]$1\$"; }
