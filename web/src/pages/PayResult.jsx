@@ -6,6 +6,7 @@ import { ORDER_STATUS, dateKR, won } from '../format.js';
 import { useGet, useTitle } from '../hooks.js';
 import { useCart, useConfig } from '../store.jsx';
 import { CButton, CCard, Loading, Notice } from '../ui.jsx';
+import { optionText } from '../variants.js';
 
 // 가짜(테스트) 결제창 — INICIS_MODE=mock 일 때만 서버가 이 주소로 보냅니다.
 export function PayMock() {
@@ -84,7 +85,7 @@ export function OrderBox({ o }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 15 }}>
         {o.items.map((i, idx) => (
           <div key={idx} className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap', alignItems: 'flex-start' }}>
-            <span style={{ wordBreak: 'keep-all' }}>{i.name} · {i.size} × {i.qty}</span><b style={{ flex: 'none' }}>{won(i.price * i.qty)}</b>
+            <span style={{ wordBreak: 'keep-all' }}>{i.name} · {optionText(i)} × {i.qty}</span><b style={{ flex: 'none' }}>{won(i.price * i.qty)}</b>
           </div>
         ))}
         <hr className="dash-line" />

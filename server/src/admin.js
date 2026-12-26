@@ -23,7 +23,7 @@ adminRouter.get(
       query(`select count(*)::int as n from inquiries where status = 'open'`),
       query(`select count(*)::int as n from reviews where status = 'visible' and reply = '' and created_at > now() - interval '14 days'`),
       query(
-        `select p.id as product_id, p.name, v.id as variant_id, v.size, v.stock
+        `select p.id as product_id, p.name, v.id as variant_id, v.color, v.size, v.stock
            from product_variants v join products p on p.id = v.product_id
           where p.is_active and v.stock <= 2 order by v.stock, p.name limit 20`
       ),
@@ -36,7 +36,7 @@ adminRouter.get(
       newOrders: orders.rows[0].n,
       openInquiries: inq.rows[0].n,
       newReviews: rev.rows[0].n,
-      lowStock: low.rows.map((r) => ({ productId: r.product_id, name: r.name, variantId: r.variant_id, size: r.size, stock: r.stock })),
+      lowStock: low.rows.map((r) => ({ productId: r.product_id, name: r.name, variantId: r.variant_id, color: r.color, size: r.size, stock: r.stock })),
       today: { count: sales.rows[0].n, total: sales.rows[0].total },
     });
   })
@@ -56,20 +56,26 @@ function parseProduct(b) {
   const active = b.active === undefined ? true : !!b.active;
 
   const vs = Array.isArray(b.variants) ? b.variants : [];
-  if (vs.length < 1 || vs.length > 30) throw httpError(400, '사이즈(옵션)를 1개 이상 30개 이하로 입력해 주세요. 사이즈가 없는 상품은 FREE 로 적으세요.');
+  if (vs.length < 1 || vs.length > 100) throw httpError(400, '옵션(색상·사이즈)을 1개 이상 100개 이하로 입력해 주세요. 사이즈가 없는 상품은 FREE 로 적으세요.');
   const seen = new Set();
   const variants = vs.map((v, i) => {
+    const color = str(v?.color ?? '', { max: 20, name: '색상' });
     const size = str(v?.size, { min: 1, max: 20, name: '사이즈' });
-    if (seen.has(size.toLowerCase())) throw httpError(400, `사이즈 "${size}" 가 중복되었어요.`);
-    seen.add(size.toLowerCase());
+    const key = `${color.toLowerCase()}\u0000${size.toLowerCase()}`;
+    if (seen.has(key)) throw httpError(400, `${color ? `"${color}" ` : ''}사이즈 "${size}" 가 중복되었어요.`);
+    seen.add(key);
     return {
       id: v?.id ? int(v.id, { min: 1, name: '옵션 번호' }) : null,
+      color,
       size,
       stock: int(v?.stock ?? 0, { min: 0, max: 99999, name: '재고' }),
       loaded: v?.loadedStock === undefined || v?.loadedStock === null ? null : int(v.loadedStock, { min: 0, max: 99999, name: '불러온 재고' }),
       sort: i,
     };
   });
+  // 색상은 "전부 적거나, 전부 비우거나" 둘 중 하나예요. 일부만 적으면 손님 화면에서 어떤 색인지 알 수 없어요.
+  const withColor = variants.filter((v) => v.color).length;
+  if (withColor > 0 && withColor < variants.length) throw httpError(400, '색상을 쓰려면 모든 옵션 줄에 색상을 적어 주세요. 색상이 없는 상품은 색상 칸을 모두 비워 두세요.');
   return { name, category, gender, price, listPrice, summary, detail, images, detailImages, active, variants };
 }
 
@@ -77,27 +83,30 @@ async function saveVariants(c, productId, variants) {
   const { rows: existing } = await c.query('select id from product_variants where product_id = $1', [productId]);
   const existingIds = new Set(existing.map((r) => r.id));
   const keep = new Set();
-  for (const v of variants) {
-    if (v.id && existingIds.has(v.id)) {
-      keep.add(v.id);
-      // 폼을 열어 둔 사이에 팔린 수량이 덮어써지지 않도록, 바꾼 만큼(차이)만 더하고 뺍니다.
-      if (v.loaded !== null) {
-        await c.query(
-          `update product_variants set size = $2, sort = $3, stock = greatest(0, stock + ($4::int - $5::int)) where id = $1`,
-          [v.id, v.size, v.sort, v.stock, v.loaded]
-        );
-      } else {
-        await c.query('update product_variants set size = $2, sort = $3, stock = $4 where id = $1', [v.id, v.size, v.sort, v.stock]);
-      }
+  const kept = variants.filter((v) => v.id && existingIds.has(v.id));
+  // 색상·사이즈 이름을 서로 바꾸거나 밀어 쓰는 경우(예: 100→110, 110→120)에 이름이 잠깐 겹치지 않도록,
+  // 남기는 옵션의 이름을 먼저 임시 값으로 비워 둡니다. 같은 트랜잭션 안이라 손님 눈에는 보이지 않아요.
+  for (const v of kept) {
+    await c.query(`update product_variants set color = '~', size = '~' || id::text where id = $1`, [v.id]);
+  }
+  for (const v of kept) {
+    keep.add(v.id);
+    // 폼을 열어 둔 사이에 팔린 수량이 덮어써지지 않도록, 바꾼 만큼(차이)만 더하고 뺍니다.
+    if (v.loaded !== null) {
+      await c.query(
+        `update product_variants set color = $2, size = $3, sort = $4, stock = greatest(0, stock + ($5::int - $6::int)) where id = $1`,
+        [v.id, v.color, v.size, v.sort, v.stock, v.loaded]
+      );
+    } else {
+      await c.query('update product_variants set color = $2, size = $3, sort = $4, stock = $5 where id = $1', [v.id, v.color, v.size, v.sort, v.stock]);
     }
   }
-  // 사이즈 이름이 겹치지 않게 임시로 바꿔 둔 뒤 새 옵션 추가
   for (const v of variants) {
     if (!(v.id && existingIds.has(v.id))) {
       const r = await c.query(
-        `insert into product_variants(product_id, size, stock, sort) values ($1,$2,$3,$4)
-         on conflict (product_id, size) do update set stock = excluded.stock, sort = excluded.sort returning id`,
-        [productId, v.size, v.stock, v.sort]
+        `insert into product_variants(product_id, color, size, stock, sort) values ($1,$2,$3,$4,$5)
+         on conflict (product_id, color, size) do update set stock = excluded.stock, sort = excluded.sort returning id`,
+        [productId, v.color, v.size, v.stock, v.sort]
       );
       keep.add(r.rows[0].id);
     }
@@ -208,7 +217,7 @@ adminRouter.get(
       where = `where p.name ilike $1`;
     }
     const { rows } = await query(
-      `select p.id as product_id, p.name, p.category, p.is_active, p.images, v.id as variant_id, v.size, v.stock
+      `select p.id as product_id, p.name, p.category, p.is_active, p.images, v.id as variant_id, v.color, v.size, v.stock
          from product_variants v join products p on p.id = v.product_id ${where}
         order by p.created_at desc, p.id desc, v.sort, v.id limit 1000`,
       params
@@ -221,6 +230,7 @@ adminRouter.get(
         active: r.is_active,
         image: r.images[0] || '',
         variantId: r.variant_id,
+        color: r.color,
         size: r.size,
         stock: r.stock,
       })),

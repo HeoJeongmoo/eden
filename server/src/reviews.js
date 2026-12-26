@@ -102,7 +102,7 @@ reviewsRouter.get(
   wrap(async (req, res) => {
     const [writable, written] = await Promise.all([
       query(
-        `select oi.id as order_item_id, oi.product_id, oi.name, oi.size, oi.image, o.order_no, o.paid_at
+        `select oi.id as order_item_id, oi.product_id, oi.name, oi.color, oi.size, oi.image, o.order_no, o.paid_at
            from order_items oi join orders o on o.id = oi.order_id
           where o.user_id = $1 and o.status = 'delivered' and oi.product_id is not null
             and not exists (select 1 from reviews r where r.order_item_id = oi.id)
@@ -122,6 +122,7 @@ reviewsRouter.get(
         orderItemId: r.order_item_id,
         productId: r.product_id,
         name: r.name,
+        color: r.color,
         size: r.size,
         image: r.image,
         orderNo: r.order_no,

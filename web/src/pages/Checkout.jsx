@@ -8,6 +8,7 @@ import { loadPostcode, startPayment } from '../pay.js';
 import { useAuth, useCart, useConfig } from '../store.jsx';
 import { CButton, CCard, CField, Loading, Notice } from '../ui.jsx';
 import { useCartLines, useTotals } from './Cart.jsx';
+import { optionText } from '../variants.js';
 
 export default function Checkout() {
   useTitle('주문/결제');
@@ -123,7 +124,7 @@ export default function Checkout() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 15 }}>
                   {lines.map((l) => (
                     <div key={l.variantId} className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'nowrap' }}>
-                      <span style={{ minWidth: 0, wordBreak: 'keep-all' }}>{l.gone ? '판매 종료 상품' : `${l.name} · ${l.size}`} × {l.qty}</span>
+                      <span style={{ minWidth: 0, wordBreak: 'keep-all' }}>{l.gone ? '판매 종료 상품' : `${l.name} · ${optionText(l)}`} × {l.qty}</span>
                       <b style={{ flex: 'none' }}>{l.gone ? '-' : won(l.price * l.qty)}</b>
                     </div>
                   ))}

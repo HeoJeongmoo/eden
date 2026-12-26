@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { CATS } from '../format.js';
 import { useGet } from '../hooks.js';
 import { AInput } from './fields.jsx';
+import { optionText } from '../variants.js';
 
 export default function StockPage({ onChange }) {
   const [q, setQ] = useState('');
@@ -50,7 +51,7 @@ export default function StockPage({ onChange }) {
                 const dirty = d !== undefined && Number(d) !== r.stock;
                 return (
                   <tr key={r.variantId}>
-                    <td style={{ width: 110 }}><b>{r.size}</b></td>
+                    <td style={{ width: 150 }}><b>{optionText(r)}</b></td>
                     <td style={{ width: 100 }}>
                       <span className={`tag ${r.stock === 0 ? 'bad' : r.stock <= 2 ? 'warn' : 'ok'}`}>{r.stock === 0 ? '품절' : `${r.stock}개`}</span>
                     </td>
@@ -59,7 +60,7 @@ export default function StockPage({ onChange }) {
                         <button type="button" onClick={() => call(r.variantId, { delta: -1 })} disabled={r.stock <= 0}>−1</button>
                         <button type="button" onClick={() => call(r.variantId, { delta: 1 })}>+1</button>
                         <button type="button" onClick={() => call(r.variantId, { delta: 10 })}>+10</button>
-                        <AInput type="number" min={0} aria-label={`${p.name} ${r.size} 재고`} value={d ?? r.stock} onChange={(e) => setDraft((x) => ({ ...x, [r.variantId]: e.target.value }))} style={{ width: 90 }} />
+                        <AInput type="number" min={0} aria-label={`${p.name} ${optionText(r)} 재고`} value={d ?? r.stock} onChange={(e) => setDraft((x) => ({ ...x, [r.variantId]: e.target.value }))} style={{ width: 90 }} />
                         <button type="button" className={dirty ? 'primary' : ''} disabled={!dirty} onClick={() => call(r.variantId, { stock: Number(d) })}>저장</button>
                       </div>
                     </td>

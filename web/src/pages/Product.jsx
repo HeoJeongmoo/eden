@@ -6,6 +6,7 @@ import { useGet, useIsMobile, useTitle } from '../hooks.js';
 import { useCart, useConfig } from '../store.jsx';
 import { CButton, CCard, CChip, CFrame, CStepper, Loading, Notice, Pill, Price } from '../ui.jsx';
 import { ReviewSection, Stars } from './Reviews.jsx';
+import { colorsOf, hasColors } from '../variants.js';
 
 export default function Product() {
   const { id } = useParams();
@@ -79,10 +80,20 @@ function Info({ p }) {
   const config = useConfig();
   const [img, setImg] = useState(0);
   const firstOk = p.variants.find((v) => v.stock > 0);
+  const colored = hasColors(p.variants);
+  const colors = colorsOf(p.variants);
+  const [color, setColor] = useState((firstOk ?? p.variants[0])?.color ?? '');
   const [variantId, setVariantId] = useState(firstOk?.id ?? null);
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
   const v = p.variants.find((x) => x.id === variantId);
+  const shown = colored ? p.variants.filter((x) => x.color === color) : p.variants; // 고른 색상의 사이즈들
+  // 색상을 바꾸면, 같은 사이즈가 남아 있으면 그대로 두고 없으면 재고 있는 첫 사이즈로 옮겨요.
+  const pickColor = (c) => {
+    setColor(c);
+    const inC = p.variants.filter((x) => x.color === c && x.stock > 0);
+    setVariantId((inC.find((x) => x.size === v?.size) ?? inC[0])?.id ?? null);
+  };
   const max = v ? Math.max(1, Math.min(20, v.stock)) : 1;
   useEffect(() => { setQty((q) => Math.min(q, max)); }, [max]);
   useEffect(() => { setAdded(false); }, [variantId, qty]);
@@ -139,10 +150,25 @@ function Info({ p }) {
             <Notice tone="warn">이 상품은 지금 주문할 수 없어요.</Notice>
           ) : (
             <>
+              {colored && (
+                <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+                  <legend style={{ fontSize: 15, fontWeight: 700, marginBottom: 10, padding: 0 }}>색상 <span className="muted" style={{ fontWeight: 400 }}>{color}</span></legend>
+                  <div className="row" style={{ gap: 8 }}>
+                    {colors.map((c) => {
+                      const out = !p.variants.some((x) => x.color === c && x.stock > 0);
+                      return (
+                        <CChip key={c} on={c === color} onClick={() => pickColor(c)} radius={16} minHeight={48} padding="0 16px" style={{ minWidth: 68, fontSize: 16, textDecoration: out ? 'line-through' : 'none' }}>
+                          {c}{out ? ' (품절)' : ''}
+                        </CChip>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              )}
               <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
                 <legend style={{ fontSize: 15, fontWeight: 700, marginBottom: 10, padding: 0 }}>사이즈</legend>
                 <div className="row" style={{ gap: 8 }}>
-                  {p.variants.map((x) => {
+                  {shown.map((x) => {
                     const out = x.stock <= 0;
                     const on = x.id === variantId;
                     return (
@@ -152,7 +178,7 @@ function Info({ p }) {
                     );
                   })}
                 </div>
-                {v && v.stock > 0 && v.stock <= 3 && <p style={{ margin: '10px 0 0', color: '#D6336C', fontWeight: 700, fontSize: 14 }}>{v.size} 사이즈가 {v.stock}개 남았어요!</p>}
+                {v && v.stock > 0 && v.stock <= 3 && <p style={{ margin: '10px 0 0', color: '#D6336C', fontWeight: 700, fontSize: 14 }}>{v.color ? `${v.color} ` : ''}{v.size} 사이즈가 {v.stock}개 남았어요!</p>}
               </fieldset>
 
               <div className="row" style={{ gap: 14 }}>

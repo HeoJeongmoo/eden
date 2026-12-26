@@ -10,6 +10,7 @@ import { CButton, CCard, CChip, CField, Loading, Notice, Pill } from '../ui.jsx'
 import { PW_HINT, ShowPw } from './Auth.jsx';
 import { InquiryList } from './Support.jsx';
 import { MyReviews } from './Reviews.jsx';
+import { optionText } from '../variants.js';
 
 const TONE = { pending: '#FFF3C4', paid: '#8EE0A0', preparing: '#8EE0A0', shipping: '#6DBBFF', delivered: '#FFFFFF', cancelled: '#FFD3D3', failed: '#FFD3D3', expired: '#FFD3D3' };
 
@@ -75,7 +76,7 @@ function Orders() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 15 }}>
             {o.items.map((i, k) => (
               <div key={k} className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap', alignItems: 'flex-start' }}>
-                <span style={{ wordBreak: 'keep-all' }}>{i.name} · {i.size} × {i.qty}</span><b style={{ flex: 'none' }}>{won(i.price * i.qty)}</b>
+                <span style={{ wordBreak: 'keep-all' }}>{i.name} · {optionText(i)} × {i.qty}</span><b style={{ flex: 'none' }}>{won(i.price * i.qty)}</b>
               </div>
             ))}
             <hr className="dash-line" />

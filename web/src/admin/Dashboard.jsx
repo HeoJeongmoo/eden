@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { won } from '../format.js';
 import { useGet } from '../hooks.js';
+import { optionText } from '../variants.js';
 
 export default function Dashboard({ summary: s }) {
   const settings = useGet('/admin/settings');
@@ -33,11 +34,11 @@ export default function Dashboard({ summary: s }) {
             <h3>재고가 2개 이하인 옵션</h3>
             {s.lowStock.length === 0 ? <p className="help">재고가 부족한 옵션이 없어요.</p> : (
               <table>
-                <thead><tr><th>상품</th><th>사이즈</th><th>남은 재고</th></tr></thead>
+                <thead><tr><th>상품</th><th>옵션</th><th>남은 재고</th></tr></thead>
                 <tbody>
                   {s.lowStock.map((r) => (
                     <tr key={r.variantId}>
-                      <td><Link to={`/admin/products/${r.productId}`}>{r.name}</Link></td><td>{r.size}</td>
+                      <td><Link to={`/admin/products/${r.productId}`}>{r.name}</Link></td><td>{optionText(r)}</td>
                       <td><span className={`tag ${r.stock === 0 ? 'bad' : 'warn'}`}>{r.stock === 0 ? '품절' : `${r.stock}개`}</span></td>
                     </tr>
                   ))}
@@ -51,7 +52,7 @@ export default function Dashboard({ summary: s }) {
         <h3>처음이라면 이 순서로 해 보세요</h3>
         <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9 }}>
           <li><Link to="/admin/settings">설정</Link>에서 사업자 정보와 배송비를 입력해요.</li>
-          <li><Link to="/admin/products/new">상품 추가</Link>에서 사진, 가격, 사이즈별 재고를 넣어요.</li>
+          <li><Link to="/admin/products/new">상품 추가</Link>에서 사진, 가격, 색상·사이즈별 재고를 넣어요.</li>
           <li>쇼핑몰에서 테스트 주문을 해 보고, 재고가 줄어드는지 <Link to="/admin/stock">재고 관리</Link>에서 확인해요.</li>
         </ol>
       </div>

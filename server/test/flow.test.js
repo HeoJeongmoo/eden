@@ -344,3 +344,129 @@ test('후기: 배송완료 된 주문 상품만, 1건당 1개, 내 것만 고칠
   assert.equal((await admin.del(`/api/admin/reviews/${again.json.review.id}`)).status, 200);
   assert.equal((await new Client().get(`/api/reviews/product/${p.id}`)).json.summary.count, 0);
 });
+
+// ---- 색상 옵션 (색상 × 사이즈) ------------------------------------------------
+const makeColored = (rows, extra = {}) => makeProduct({}, { variants: rows, ...extra });
+const cell = (p, color, size) => p.variants.find((v) => v.color === color && v.size === size);
+
+test('색상 옵션: 색상×사이즈 조합마다 재고가 따로 줄고, 취소하면 그 조합만 돌아온다', async () => {
+  const p = await makeColored([
+    { color: '블루', size: '100', stock: 3 },
+    { color: '블루', size: '110', stock: 0 },
+    { color: '핑크', size: '100', stock: 5 },
+  ]);
+  assert.equal(p.variants.length, 3);
+  assert.equal(p.soldOut, false);
+  const blue100 = cell(p, '블루', '100');
+  const pink100 = cell(p, '핑크', '100');
+  assert.equal(blue100.color, '블루');
+
+  const user = await new Client().login('user40');
+  // 같은 사이즈여도 색상이 다르면 다른 재고
+  const o = await user.post('/api/orders', { items: [{ variantId: blue100.id, qty: 2 }, { variantId: pink100.id, qty: 1 }], shipping: ship });
+  assert.equal(o.status, 201, JSON.stringify(o.json));
+  let g = (await admin.get(`/api/admin/products/${p.id}`)).json.product;
+  assert.equal(cell(g, '블루', '100').stock, 1);
+  assert.equal(cell(g, '핑크', '100').stock, 4);
+  assert.equal(cell(g, '블루', '110').stock, 0);
+
+  // 품절 조합은 주문 불가
+  const no = await new Client().login('user41');
+  const sold = await no.post('/api/orders', { items: [{ variantId: cell(p, '블루', '110').id, qty: 1 }], shipping: ship });
+  assert.equal(sold.status, 409);
+
+  // 주문에 색상이 남고, 장바구니 확인에도 색상이 나온다
+  const mine = await user.get(`/api/orders/${o.json.orderNo}`);
+  const names = mine.json.order.items.map((i) => `${i.color}/${i.size}/${i.qty}`).sort();
+  assert.deepEqual(names, ['블루/100/2', '핑크/100/1']);
+  const rs = await user.post('/api/cart/resolve', { items: [{ variantId: blue100.id, qty: 1 }] });
+  assert.equal(rs.json.lines[0].color, '블루');
+
+  // 결제를 마친 뒤 취소하면 그 조합들의 재고만 돌아온다
+  await user.post('/api/pay/mock/complete', { orderNo: o.json.orderNo, result: 'success' });
+  const c = await admin.post(`/api/admin/orders/${o.json.orderNo}/cancel`, { reason: '색상 테스트 취소' });
+  assert.equal(c.status, 200, JSON.stringify(c.json));
+  g = (await admin.get(`/api/admin/products/${p.id}`)).json.product;
+  assert.equal(cell(g, '블루', '100').stock, 3);
+  assert.equal(cell(g, '핑크', '100').stock, 5);
+});
+
+test('색상 옵션: 같은 색상·사이즈 중복 / 일부만 색상 적기 / 너무 많은 옵션은 거부', async () => {
+  const base = { name: '검증용', category: 'top', gender: 'girl', price: 12000 };
+  const dup = await admin.post('/api/admin/products', { ...base, variants: [{ color: '블루', size: '100', stock: 1 }, { color: '블루', size: '100', stock: 2 }] });
+  assert.equal(dup.status, 400);
+  const dupCase = await admin.post('/api/admin/products', { ...base, variants: [{ color: 'Blue', size: 'M', stock: 1 }, { color: 'blue', size: 'm', stock: 2 }] });
+  assert.equal(dupCase.status, 400);
+  // 색상이 다르면 같은 사이즈도 괜찮다
+  const ok = await admin.post('/api/admin/products', { ...base, variants: [{ color: '블루', size: '100', stock: 1 }, { color: '핑크', size: '100', stock: 2 }] });
+  assert.equal(ok.status, 201, JSON.stringify(ok.json));
+  // 일부만 색상을 적으면 손님이 헷갈려서 거부
+  const mixed = await admin.post('/api/admin/products', { ...base, variants: [{ color: '블루', size: '100', stock: 1 }, { size: '110', stock: 2 }] });
+  assert.equal(mixed.status, 400);
+  assert.match(mixed.json.error || mixed.json.message || '', /색상/);
+  // 100개 넘으면 거부, 100개는 통과
+  const many = (n) => Array.from({ length: n }, (_, i) => ({ color: `색${i % 20}`, size: `S${Math.floor(i / 20)}`, stock: 1 }));
+  assert.equal((await admin.post('/api/admin/products', { ...base, variants: many(101) })).status, 400);
+  assert.equal((await admin.post('/api/admin/products', { ...base, variants: many(100) })).status, 201);
+  // 색상이 너무 길면 거부
+  assert.equal((await admin.post('/api/admin/products', { ...base, variants: [{ color: 'ㅁ'.repeat(21), size: '1', stock: 1 }] })).status, 400);
+});
+
+test('색상 옵션: 색상·사이즈 이름을 바꾸거나 서로 밀어 써도 재고와 옵션 번호가 이어진다', async () => {
+  const p = await makeColored([
+    { color: '블루', size: '100', stock: 4 },
+    { color: '블루', size: '110', stock: 6 },
+    { color: '핑크', size: '100', stock: 8 },
+  ]);
+  const [a, b, c] = [cell(p, '블루', '100'), cell(p, '블루', '110'), cell(p, '핑크', '100')];
+  const load = (v) => ({ id: v.id, stock: v.stock, loadedStock: v.stock });
+  // 사이즈 100→110, 110→120 으로 밀어 쓰고, 핑크는 로즈로 이름 변경
+  const body = {
+    name: p.name, category: 'top', gender: 'girl', price: 12000,
+    variants: [
+      { ...load(a), color: '블루', size: '110' },
+      { ...load(b), color: '블루', size: '120' },
+      { ...load(c), color: '로즈', size: '100' },
+    ],
+  };
+  const r = await admin.put(`/api/admin/products/${p.id}`, body);
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const g = (await admin.get(`/api/admin/products/${p.id}`)).json.product;
+  assert.equal(g.variants.length, 3);
+  assert.equal(cell(g, '블루', '110').id, a.id);
+  assert.equal(cell(g, '블루', '110').stock, 4);
+  assert.equal(cell(g, '블루', '120').id, b.id);
+  assert.equal(cell(g, '블루', '120').stock, 6);
+  assert.equal(cell(g, '로즈', '100').id, c.id);
+  assert.equal(cell(g, '로즈', '100').stock, 8);
+  // 색상 하나를 지우면 그 색상 옵션만 사라진다
+  const del = await admin.put(`/api/admin/products/${p.id}`, { ...body, variants: body.variants.slice(0, 2).map((v) => ({ ...v })) });
+  assert.equal(del.status, 200);
+  assert.equal((await admin.get(`/api/admin/products/${p.id}`)).json.product.variants.length, 2);
+  // 재고 화면·요약에도 색상이 나온다
+  const st = await admin.get('/api/admin/stock');
+  assert.ok(st.json.rows.some((x) => x.productId === p.id && x.color === '블루' && x.size === '110'));
+});
+
+test('색상 옵션: 색상 없는 예전 상품은 그대로 동작한다', async () => {
+  const p = await makeProduct({ 100: 2, 110: 3 });
+  assert.ok(p.variants.every((v) => v.color === ''));
+  const user = await new Client().login('user42');
+  const o = await user.post('/api/orders', { items: [{ variantId: p.variants[0].id, qty: 1 }], shipping: ship });
+  assert.equal(o.status, 201);
+  const it = (await user.get(`/api/orders/${o.json.orderNo}`)).json.order.items[0];
+  assert.equal(it.color, '');
+  assert.equal(it.size, '100');
+});
+
+test('색상 옵션: 후기 쓸 수 있는 목록에 산 색상이 나온다', async () => {
+  const p = await makeColored([{ color: '민트', size: '100', stock: 2 }]);
+  const user = await new Client().login('user43');
+  const o = await user.post('/api/orders', { items: [{ variantId: p.variants[0].id, qty: 1 }], shipping: ship });
+  assert.equal(o.status, 201);
+  await user.post('/api/pay/mock/complete', { orderNo: o.json.orderNo, result: 'success' });
+  assert.equal((await admin.put(`/api/admin/orders/${o.json.orderNo}`, { status: 'delivered', trackingCompany: 'CJ대한통운', trackingNo: '1234567890' })).status, 200);
+  const w = (await user.get('/api/reviews/mine')).json.writable.find((x) => x.productId === p.id);
+  assert.equal(w.color, '민트');
+  assert.equal(w.size, '100');
+});

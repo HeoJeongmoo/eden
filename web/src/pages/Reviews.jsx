@@ -337,7 +337,7 @@ export function MyReviews() {
             {thumb(w.image, w.name)}
             <div style={{ flex: '1 1 200px', minWidth: 0 }}>
               <Link to={`/p/${w.productId}`} style={{ fontWeight: 700, wordBreak: 'keep-all' }}>{w.name}</Link>
-              <div className="muted" style={{ fontSize: 13 }}>{w.size} 사이즈 · 주문번호 {w.orderNo}</div>
+              <div className="muted" style={{ fontSize: 13 }}>{w.color ? `${w.color} · ` : ''}{w.size} 사이즈 · 주문번호 {w.orderNo}</div>
             </div>
             {writing !== w.orderItemId && <CButton size="sm" color="#FF9EC4" onClick={() => { setWriting(w.orderItemId); setEditing(0); setFlash(''); }}>후기 쓰기</CButton>}
           </div>

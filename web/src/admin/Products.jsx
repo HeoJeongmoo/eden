@@ -6,6 +6,7 @@ import { useGet } from '../hooks.js';
 import { calc, priceFor } from './fee.js';
 import { shrinkIfBig } from './shrink.js';
 import { AInput, ASelect, ATextarea, Thumb } from './fields.jsx';
+import VariantGrid from './VariantGrid.jsx';
 
 export function ProductList() {
   const [q, setQ] = useState('');
@@ -58,8 +59,7 @@ export function ProductList() {
   );
 }
 
-const EMPTY = { name: '', category: 'outer', gender: 'boy', price: '', listPrice: '', summary: '', detail: '', images: [], detailImages: [], active: true, variants: [{ size: 'FREE', stock: 0, loadedStock: null, id: null }] };
-const PRESETS = [['FREE', ['FREE']], ['유아 80~120', ['80', '90', '100', '110', '120']], ['아동 100~140', ['100', '110', '120', '130', '140']], ['신발 mm', ['130', '140', '150', '160', '170', '180']]];
+const EMPTY = { name: '', category: 'outer', gender: 'boy', price: '', listPrice: '', summary: '', detail: '', images: [], detailImages: [], active: true, variants: [{ color: '', size: 'FREE', stock: 0, loadedStock: null, id: null }] };
 
 function ImagePicker({ label, urls, onChange, help }) {
   const input = useRef(null);
@@ -123,7 +123,7 @@ export function ProductForm() {
     setF({
       name: p.name, category: p.category, gender: p.gender, price: String(p.price), listPrice: p.listPrice ? String(p.listPrice) : '',
       summary: p.summary || '', detail: p.detail || '', images: p.images || [], detailImages: p.detailImages || [], active: p.active,
-      variants: p.variants.map((v) => ({ id: v.id, size: v.size, stock: v.stock, loadedStock: v.stock })),
+      variants: p.variants.map((v) => ({ id: v.id, color: v.color || '', size: v.size, stock: v.stock, loadedStock: v.stock })),
     });
   }, [data]);
 
@@ -131,13 +131,6 @@ export function ProductForm() {
   const price = Number(f.price) || 0;
   const c = useMemo(() => calc(price, rate, vat), [price, rate, vat]);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
-  const setVar = (i, patch) => setF((x) => ({ ...x, variants: x.variants.map((v, k) => (k === i ? { ...v, ...patch } : v)) }));
-  const addSizes = (list) => setF((x) => {
-    const have = new Set(x.variants.map((v) => v.size.toLowerCase()));
-    const add = list.filter((s) => !have.has(s.toLowerCase())).map((size) => ({ id: null, size, stock: 0, loadedStock: null }));
-    const base = x.variants.length === 1 && x.variants[0].size === 'FREE' && !x.variants[0].id && x.variants[0].stock === 0 ? [] : x.variants;
-    return { ...x, variants: [...base, ...add] };
-  });
   const discount = f.listPrice && Number(f.listPrice) > price && price > 0 ? Math.round((1 - price / Number(f.listPrice)) * 100) : 0;
 
   const save = async (e) => {
@@ -148,7 +141,7 @@ export function ProductForm() {
     const body = {
       name: f.name, category: f.category, gender: f.gender, price, listPrice: f.listPrice === '' ? null : Number(f.listPrice), summary: f.summary, detail: f.detail,
       images: f.images, detailImages: f.detailImages, active: f.active,
-      variants: f.variants.map((v) => ({ id: v.id || undefined, size: v.size, stock: Number(v.stock) || 0, loadedStock: v.loadedStock ?? undefined })),
+      variants: f.variants.map((v) => ({ id: v.id || undefined, color: v.color || '', size: v.size, stock: Number(v.stock) || 0, loadedStock: v.loadedStock ?? undefined })),
     };
     try {
       if (editing) { await api(`/admin/products/${id}`, { method: 'PUT', body }); setMsg({ t: '저장했어요.' }); }
@@ -210,23 +203,8 @@ export function ProductForm() {
       </div>
 
       <div className="adm-card">
-        <h3>사이즈별 재고</h3>
-        <div className="row" style={{ marginBottom: 10 }}>
-          <span className="help" style={{ margin: 0 }}>빠르게 추가:</span>
-          {PRESETS.map(([t, list]) => <button type="button" key={t} onClick={() => addSizes(list)}>{t}</button>)}
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div className="sizes help" style={{ marginTop: 0 }}><span>사이즈 이름</span><span>재고(개)</span><span /></div>
-          {f.variants.map((v, i) => (
-            <div className="sizes" key={v.id || `n${i}`}>
-              <AInput type="text" aria-label="사이즈" value={v.size} onChange={(e) => setVar(i, { size: e.target.value })} maxLength={20} />
-              <AInput type="number" aria-label="재고" min={0} value={v.stock} onChange={(e) => setVar(i, { stock: e.target.value })} />
-              <button type="button" className="danger" onClick={() => setF((x) => ({ ...x, variants: x.variants.filter((_, k) => k !== i) }))} disabled={f.variants.length <= 1}>지우기</button>
-            </div>
-          ))}
-        </div>
-        <button type="button" style={{ marginTop: 10 }} onClick={() => setF((x) => ({ ...x, variants: [...x.variants, { id: null, size: '', stock: 0, loadedStock: null }] }))}>+ 사이즈 추가</button>
-        <div className="help">사이즈가 없는 상품은 FREE 로 두세요. 손님이 결제를 마치면 해당 사이즈 재고가 자동으로 줄어요. 결제가 취소되면 다시 늘어나요.{editing && ' 이 화면에서 재고를 고치는 동안 들어온 주문은 덮어쓰지 않고 차이만큼만 반영돼요.'}</div>
+        <h3>색상·사이즈별 재고</h3>
+        <VariantGrid variants={f.variants} onChange={(variants) => setF((x) => ({ ...x, variants }))} editing={editing} />
       </div>
 
       <div className="adm-card">

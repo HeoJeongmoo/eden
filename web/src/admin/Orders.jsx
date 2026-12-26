@@ -5,6 +5,7 @@ import { ORDER_STATUS, dateKR, won } from '../format.js';
 import { useGet } from '../hooks.js';
 import { useConfig } from '../store.jsx';
 import { AInput, ASelect } from './fields.jsx';
+import { optionText } from '../variants.js';
 
 const COMPANIES = ['CJ대한통운', '우체국택배', '한진택배', '롯데택배', '로젠택배', '편의점택배', '기타'];
 const FILTERS = [['', '처리 필요·진행 중'], ['paid', '결제 완료'], ['preparing', '배송 준비중'], ['shipping', '배송중'], ['delivered', '배송 완료'], ['cancelled', '취소'], ['pending', '결제 대기'], ['failed', '결제 실패'], ['expired', '시간 만료']];
@@ -37,7 +38,7 @@ function OrderRow({ o, onDone }) {
       <tr onClick={() => setOpen((v) => !v)} style={{ cursor: 'pointer' }}>
         <td><b>{o.orderNo}</b><div className="help" style={{ margin: 0 }}>{dateKR(o.createdAt)}</div></td>
         <td>{o.recipient}<div className="help" style={{ margin: 0 }}>{o.user?.name} · {o.user?.provider}</div></td>
-        <td>{o.items.map((i) => `${i.name} (${i.size}) ×${i.qty}`).join(', ').slice(0, 60)}{o.items.length > 1 || o.items[0]?.name.length > 20 ? '…' : ''}</td>
+        <td>{o.items.map((i) => `${i.name} (${optionText(i)}) ×${i.qty}`).join(', ').slice(0, 60)}{o.items.length > 1 || o.items[0]?.name.length > 20 ? '…' : ''}</td>
         <td>{won(o.total)}</td>
         <td><span className={`tag ${TONE[o.status] || ''}`}>{ORDER_STATUS[o.status] || o.status}</span></td>
         <td style={{ color: '#5a5280' }}>{open ? '▲' : '▼'}</td>
@@ -54,7 +55,7 @@ function OrderRow({ o, onDone }) {
                 </div>
                 <b style={{ display: 'block', marginTop: 12 }}>주문 상품</b>
                 <ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 14, lineHeight: 1.8 }}>
-                  {o.items.map((i, k) => <li key={k}>{i.name} / {i.size} / {won(i.price)} × {i.qty}</li>)}
+                  {o.items.map((i, k) => <li key={k}>{i.name} / {optionText(i)} / {won(i.price)} × {i.qty}</li>)}
                 </ul>
                 <div style={{ fontSize: 14, marginTop: 6 }}>상품 {won(o.itemsTotal)} + 배송비 {won(o.shippingFee)} = <b>{won(o.total)}</b></div>
                 {o.cancelReason && <div className="help">취소 사유: {o.cancelReason}</div>}

@@ -75,7 +75,7 @@ export default function Cart() {
                       </Link>
                       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
                         <Link to={`/p/${l.productId}`} style={{ fontWeight: 700, fontSize: 17, lineHeight: 1.4, wordBreak: 'keep-all' }}>{l.name}</Link>
-                        <span className="muted" style={{ fontSize: 14 }}>사이즈 {l.size}</span>
+                        <span className="muted" style={{ fontSize: 14 }}>{l.color ? `${l.color} · ` : ''}사이즈 {l.size}</span>
                         <Price price={l.price} listPrice={l.listPrice} discount={l.listPrice > l.price ? Math.round((1 - l.price / l.listPrice) * 100) : 0} size={16} />
                         {l.stock <= 0 ? <span style={{ color: '#D6336C', fontWeight: 700, fontSize: 14 }}>품절이에요. 삭제해 주세요.</span>
                           : l.qty > l.stock ? <span style={{ color: '#D6336C', fontWeight: 700, fontSize: 14 }}>재고가 {l.stock}개뿐이에요. 수량을 줄여 주세요.</span> : null}

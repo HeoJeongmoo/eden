@@ -66,11 +66,15 @@ create index if not exists products_cat_idx on products(category, gender) where 
 create table if not exists product_variants (
   id         serial primary key,
   product_id int not null references products(id) on delete cascade,
+  color      text not null default '',   -- 색상 옵션 (색상 구분이 없는 상품은 빈 칸)
   size       text not null,
   stock      int  not null default 0 check (stock >= 0),
-  sort       int  not null default 0,
-  unique (product_id, size)
+  sort       int  not null default 0
 );
+-- 예전 DB(사이즈만 있던 때)도 이어서 쓸 수 있게: 색상 칸을 더하고, 유일 조건을 (상품, 색상, 사이즈)로 바꿔요.
+alter table product_variants add column if not exists color text not null default '';
+alter table product_variants drop constraint if exists product_variants_product_id_size_key;
+create unique index if not exists product_variants_uniq on product_variants(product_id, color, size);
 
 create table if not exists orders (
   id               serial primary key,
@@ -107,11 +111,13 @@ create table if not exists order_items (
   product_id int references products(id) on delete set null,
   variant_id int references product_variants(id) on delete set null,
   name       text not null,
+  color      text not null default '',
   size       text not null,
   price      int  not null,      -- 주문 당시 판매가
   qty        int  not null check (qty > 0),
   image      text not null default ''
 );
+alter table order_items add column if not exists color text not null default '';
 create index if not exists order_items_order_idx on order_items(order_id);
 create index if not exists order_items_product_idx on order_items(product_id);
 

@@ -123,6 +123,7 @@ export function shapeOrder(o, items) {
     items: items.map((i) => ({
       productId: i.product_id,
       name: i.name,
+      color: i.color || '',
       size: i.size,
       price: i.price,
       qty: i.qty,
@@ -201,14 +202,14 @@ ordersRouter.post(
       for (const o of old) await closePending(o.order_no, 'expired', '새 주문으로 대체되었어요.', c);
 
       const { rows: vs } = await c.query(
-        `select v.id as variant_id, v.size, p.id as product_id, p.name, p.price, p.images, p.is_active
+        `select v.id as variant_id, v.color, v.size, p.id as product_id, p.name, p.price, p.images, p.is_active
            from product_variants v join products p on p.id = v.product_id
           where v.id = any($1)`,
         [[...merged.keys()]]
       );
       if (vs.length !== merged.size || vs.some((v) => !v.is_active)) throw httpError(409, '판매가 끝났거나 없는 상품이 담겨 있어요. 장바구니를 확인해 주세요.');
 
-      const lines = vs.map((v) => ({ ...v, qty: merged.get(v.variant_id), variantId: v.variant_id, label: `${v.name} ${v.size}` }));
+      const lines = vs.map((v) => ({ ...v, qty: merged.get(v.variant_id), variantId: v.variant_id, label: [v.name, v.color, v.size].filter(Boolean).join(' ') }));
       await reserve(c, lines);
 
       const settings = await getSettings(c);
@@ -227,8 +228,8 @@ ordersRouter.post(
       const o = rows[0];
       for (const l of lines) {
         await c.query(
-          'insert into order_items(order_id, product_id, variant_id, name, size, price, qty, image) values ($1,$2,$3,$4,$5,$6,$7,$8)',
-          [o.id, l.product_id, l.variant_id, l.name, l.size, l.price, l.qty, l.images[0] || '']
+          'insert into order_items(order_id, product_id, variant_id, name, color, size, price, qty, image) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+          [o.id, l.product_id, l.variant_id, l.name, l.color || '', l.size, l.price, l.qty, l.images[0] || '']
         );
       }
       return o;

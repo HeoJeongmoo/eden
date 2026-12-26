@@ -14,7 +14,7 @@ export const SELECT_PRODUCT = `
          coalesce(rv.cnt, 0) as review_count,
          rv.avg as rating_avg,
          coalesce(
-           json_agg(json_build_object('id', v.id, 'size', v.size, 'stock', v.stock) order by v.sort, v.id)
+           json_agg(json_build_object('id', v.id, 'color', v.color, 'size', v.size, 'stock', v.stock) order by v.sort, v.id)
              filter (where v.id is not null),
            '[]'::json
          ) as variants
@@ -146,7 +146,7 @@ shopRouter.post(
     const ids = items.map((i) => int(i?.variantId, { min: 1, name: '옵션' }));
     if (!ids.length) return res.json({ lines: [] });
     const { rows } = await query(
-      `select v.id as variant_id, v.size, v.stock, p.id as product_id, p.name, p.price, p.list_price, p.images, p.is_active
+      `select v.id as variant_id, v.color, v.size, v.stock, p.id as product_id, p.name, p.price, p.list_price, p.images, p.is_active
          from product_variants v join products p on p.id = v.product_id
         where v.id = any($1)`,
       [ids]
@@ -160,6 +160,7 @@ shopRouter.post(
         variantId: r.variant_id,
         productId: r.product_id,
         name: r.name,
+        color: r.color,
         size: r.size,
         price: r.price,
         listPrice: r.list_price,
